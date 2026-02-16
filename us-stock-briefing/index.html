@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>미국주식 일일 브리핑</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="bg-layer"></div>
+    <header class="hero">
+      <p class="eyebrow">US Stocks Daily Brief</p>
+      <h1>미국주식 변동 브리핑</h1>
+      <p class="subtitle">
+        관심 종목의 일간 변동폭과 섹터 움직임을 한 화면에서 확인합니다.
+      </p>
+      <p id="lastUpdated" class="muted">업데이트 대기 중</p>
+    </header>
+
+    <main class="layout">
+      <section class="panel controls">
+        <h2>설정</h2>
+        <div class="control-grid">
+          <label class="field">
+            <span>Finnhub API Key (선택)</span>
+            <div class="inline">
+              <input
+                id="apiKeyInput"
+                type="password"
+                placeholder="예: cxxxxxxxxxxxxxxxxx"
+                autocomplete="off"
+              />
+              <button id="saveApiKeyBtn" class="btn">저장</button>
+            </div>
+            <small class="muted">
+              무료 API 키 발급:
+              <a href="https://finnhub.io/dashboard" target="_blank" rel="noreferrer">Finnhub</a>
+            </small>
+            <small class="muted">
+              배포 환경(Vercel)에서 서버 키가 설정되면 입력 없이도 동작합니다.
+            </small>
+          </label>
+
+          <label class="field">
+            <span>유의미 움직임 기준(절대 등락률, %)</span>
+            <input id="moveThreshold" type="number" min="1" max="20" step="0.5" />
+          </label>
+
+          <form id="addTickerForm" class="field">
+            <span>관심종목 추가</span>
+            <div class="inline">
+              <input id="tickerInput" type="text" placeholder="AAPL" maxlength="12" />
+              <button class="btn" type="submit">추가</button>
+            </div>
+          </form>
+        </div>
+        <div class="toolbar">
+          <button id="refreshBtn" class="btn secondary">새로고침</button>
+          <p id="summaryText" class="muted">요약 준비 중</p>
+        </div>
+        <p id="errorBox" class="error" hidden></p>
+      </section>
+
+      <section class="panel watchlist">
+        <div class="panel-head">
+          <h2>관심종목</h2>
+          <p class="muted">추가/삭제는 브라우저에 저장됩니다.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>티커</th>
+                <th>이름</th>
+                <th>섹터</th>
+                <th>현재가</th>
+                <th>등락률</th>
+                <th>고저폭</th>
+                <th>신고가</th>
+                <th>삭제</th>
+              </tr>
+            </thead>
+            <tbody id="watchlistBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel briefing">
+        <div class="panel-head">
+          <h2>오늘의 브리핑</h2>
+          <p class="muted">변동폭이 큰 종목과 섹터 흐름</p>
+        </div>
+
+        <div class="brief-grid">
+          <article class="card">
+            <h3>유의미 움직임</h3>
+            <ul id="significantList" class="list"></ul>
+          </article>
+
+          <article class="card">
+            <h3>상승 상위</h3>
+            <ul id="gainersList" class="list"></ul>
+          </article>
+
+          <article class="card">
+            <h3>하락 상위</h3>
+            <ul id="losersList" class="list"></ul>
+          </article>
+
+          <article class="card">
+            <h3>신고가 체크</h3>
+            <ul id="newHighList" class="list"></ul>
+          </article>
+
+          <article class="card sectors">
+            <h3>섹터 브리핑</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>섹터</th>
+                    <th>평균 등락률</th>
+                    <th>종목수</th>
+                    <th>유의미</th>
+                  </tr>
+                </thead>
+                <tbody id="sectorBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel insights">
+        <div class="panel-head">
+          <h2>시장 인사이트</h2>
+          <p class="muted">장 마감 자동 스냅샷 + 섹터 히트맵</p>
+        </div>
+
+        <div class="insight-grid">
+          <article class="card heatmap-card">
+            <div class="card-head-line">
+              <h3>섹터 히트맵</h3>
+              <p id="heatmapMeta" class="muted">섹터별 평균 등락률 색 강도</p>
+            </div>
+            <div id="sectorHeatmap" class="heatmap-grid"></div>
+            <p class="heatmap-legend muted">
+              녹색 강할수록 상승 강도 큼 · 빨간색 강할수록 하락 강도 큼
+            </p>
+          </article>
+
+          <article class="card snapshot-card">
+            <div class="card-head-line">
+              <h3>일일 브리핑 스냅샷</h3>
+              <button id="snapshotNowBtn" class="btn small" type="button">
+                오늘 스냅샷 저장
+              </button>
+            </div>
+            <p id="snapshotStatus" class="muted">
+              장 마감 후 자동 저장됩니다.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>마켓일자</th>
+                    <th>유의미</th>
+                    <th>Top Mover</th>
+                    <th>Top Sector</th>
+                    <th>저장시각</th>
+                  </tr>
+                </thead>
+                <tbody id="snapshotBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
